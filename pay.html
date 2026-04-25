@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0"/>
+<title>Paiement · Box Surprise</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,300;0,400;1,300&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://js.stripe.com/v3/"></script>
+<style>
+:root{
+  --bg:#080706;--surface:#100F0D;--card:#161412;
+  --border:#242018;--border2:#1A1814;
+  --gold:#BF9B4A;--gold-dim:#6B5520;
+  --text:#EAE0CC;--muted:#5C554A;--muted2:#3A342C;
+  --green:#1A6B3C;--green-bg:#0A1810;--green-lt:#3CAF6A;
+  --red:#7A2020;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{min-height:100vh;background:var(--bg);color:var(--text);font-family:'Jost',sans-serif;font-weight:300;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center}
+
+header{width:100%;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:10}
+.logo{font-family:'Playfair Display',serif;font-size:16px;font-weight:400;letter-spacing:3px;text-transform:uppercase;color:var(--gold)}
+.ssl{display:flex;align-items:center;gap:5px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2)}
+.ssl svg{width:11px;height:11px;stroke:var(--muted2);fill:none;stroke-width:1.5}
+
+.scr{display:none;width:100%;max-width:420px;padding:32px 18px 64px;flex-direction:column;align-items:center}
+.scr.on{display:flex;animation:up .5s cubic-bezier(.22,1,.36,1) both}
+@keyframes up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── MONTANT ─── */
+.amt-card{width:100%;background:var(--card);border:1px solid var(--border);border-top:2px solid var(--gold-dim);padding:28px 22px 24px;margin-bottom:20px;text-align:center}
+.amt-tag{font-size:9px;letter-spacing:4px;text-transform:uppercase;color:var(--gold-dim);margin-bottom:14px}
+.amt-num{font-family:'Playfair Display',serif;font-size:72px;font-weight:300;color:var(--gold);line-height:1;margin-bottom:8px}
+.amt-desc{font-size:14px;color:var(--muted);line-height:1.5;letter-spacing:.5px}
+
+/* ─── FORMULAIRE ─── */
+.form-card{width:100%;background:var(--card);border:1px solid var(--border);padding:24px;margin-bottom:8px}
+.slb{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--gold-dim);margin-bottom:18px;display:block}
+.fld{margin-bottom:22px}.fld:last-child{margin-bottom:0}
+.flb{display:block;font-size:9px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.fin{width:100%;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);font-family:'Jost',sans-serif;font-size:17px;font-weight:300;padding:9px 0;outline:none;transition:border-color .2s;-webkit-appearance:none}
+.fin:focus{border-bottom-color:var(--gold)}
+.fin::placeholder{color:var(--muted2);font-size:15px}
+hr.dv{border:none;border-top:1px solid var(--border);margin:20px 0}
+
+/* Stripe Elements */
+#stripe-el{padding:10px 0 9px;border-bottom:1px solid var(--border);transition:border-color .2s}
+#stripe-el.StripeElement--focus{border-bottom-color:var(--gold)}
+#stripe-el.StripeElement--invalid{border-bottom-color:var(--red)}
+
+/* ─── BOUTON ─── */
+.pay-btn{width:100%;padding:18px;background:var(--gold);color:var(--bg);font-family:'Jost',sans-serif;font-size:12px;font-weight:600;letter-spacing:4px;text-transform:uppercase;border:none;cursor:pointer;transition:opacity .2s;margin-top:4px}
+.pay-btn:not(:disabled):hover{opacity:.88}
+.pay-btn:disabled{opacity:.3;cursor:not-allowed}
+.ferr{font-size:12px;color:#A04040;text-align:center;padding:8px 0;min-height:20px;letter-spacing:.3px}
+.note{font-size:11px;color:var(--muted2);text-align:center;margin-top:14px;letter-spacing:.5px}
+
+/* ─── TRAITEMENT ─── */
+#scr-proc{gap:28px;text-align:center}
+.ring{width:60px;height:60px;border:1.5px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc-h{font-family:'Playfair Display',serif;font-size:22px;font-style:italic;font-weight:300}
+.steps{width:100%;display:flex;flex-direction:column;gap:8px}
+.step{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--card);border:1px solid var(--border2);font-size:13px;font-weight:300;color:var(--muted2);transition:all .4s}
+.step.live{color:var(--text);border-color:var(--gold-dim)}
+.step.done{color:var(--green-lt);border-color:rgba(26,107,60,.35);background:var(--green-bg)}
+.step-ico{width:22px;text-align:center;font-size:15px;flex-shrink:0}
+
+/* ─── CODE ─── */
+#scr-code{gap:0;text-align:center}
+.ok-c{width:74px;height:74px;border:1px solid var(--green);border-radius:50%;display:grid;place-items:center;margin:0 auto 30px;animation:pop .65s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes pop{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
+.ok-c svg{width:28px;height:28px;stroke:var(--green-lt);stroke-width:1.5;fill:none}
+.c-ey{font-size:9px;letter-spacing:4px;text-transform:uppercase;color:var(--gold-dim);margin-bottom:10px}
+.c-hl{font-family:'Playfair Display',serif;font-size:19px;font-weight:300;font-style:italic;color:var(--muted);margin-bottom:36px;line-height:1.65}
+
+/* Les 3 grands chiffres */
+.digits{display:flex;gap:12px;justify-content:center;margin-bottom:12px}
+.dg{
+  width:100px;height:122px;
+  background:var(--card);border:1px solid var(--border);
+  display:grid;place-items:center;
+  font-family:'Playfair Display',serif;font-size:72px;font-weight:300;color:var(--gold);
+  opacity:0;transform:translateY(14px) scale(.88);
+  transition:all .55s cubic-bezier(.34,1.4,.64,1);
+}
+.dg.show{opacity:1;transform:translateY(0) scale(1)}
+.dg-hint{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--muted2);margin-bottom:32px}
+
+.info-card{width:100%;background:var(--card);border:1px solid var(--border);padding:18px 20px;text-align:center;margin-bottom:20px}
+.info-card-desc{font-size:13px;color:var(--muted);margin-bottom:6px}
+.info-card-amount{font-family:'Playfair Display',serif;font-size:24px;color:var(--gold)}
+
+.capture-note{width:100%;background:rgba(122,98,48,.08);border:1px solid rgba(191,155,74,.2);padding:14px 18px;display:flex;align-items:flex-start;gap:12px;text-align:left;margin-bottom:20px}
+.capture-ico{font-size:18px;flex-shrink:0;line-height:1.5}
+.capture-body{font-size:13px;color:#C8A45C;line-height:1.65;font-weight:300}
+.capture-body strong{display:block;color:#D4AE62;font-weight:500;margin-bottom:3px}
+
+.c-ref{font-size:9px;color:var(--border);margin-top:14px;letter-spacing:2px;text-transform:uppercase}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Box Surprise</div>
+  <div class="ssl">
+    <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Stripe · Sécurisé
+  </div>
+</header>
+
+<!-- ═══ PAIEMENT ═══ -->
+<div class="scr on" id="scr-pay">
+
+  <div class="amt-card">
+    <div class="amt-tag">Accès box</div>
+    <div class="amt-num">59 €</div>
+    <div class="amt-desc">Box Surprise</div>
+  </div>
+
+  <div class="form-card">
+    <span class="slb">Vos coordonnées</span>
+    <div class="fld">
+      <label class="flb" for="f-name">Nom complet</label>
+      <input class="fin" id="f-name" type="text" placeholder="Jean Dupont" autocomplete="name"/>
+    </div>
+    <hr class="dv"/>
+    <span class="slb">Carte bancaire</span>
+    <div class="fld">
+      <label class="flb">Coordonnées bancaires</label>
+      <div id="stripe-el"></div>
+    </div>
+  </div>
+
+  <div class="ferr" id="ferr"></div>
+  <button class="pay-btn" id="pay-btn" onclick="handlePay()">
+    <span id="pay-btn-txt">Payer 59 € et recevoir le code</span>
+  </button>
+  <div class="note">🔒 Paiement sécurisé par Stripe · Données chiffrées</div>
+</div>
+
+<!-- ═══ TRAITEMENT ═══ -->
+<div class="scr" id="scr-proc">
+  <div class="ring"></div>
+  <div class="proc-h">Traitement en cours…</div>
+  <div class="steps">
+    <div class="step" id="st1"><div class="step-ico">💳</div>Validation du paiement Stripe</div>
+    <div class="step" id="st2"><div class="step-ico">🔐</div>Génération du code d'accès</div>
+    <div class="step" id="st3"><div class="step-ico">✅</div>Code prêt</div>
+  </div>
+</div>
+
+<!-- ═══ CODE ═══ -->
+<div class="scr" id="scr-code">
+  <div class="ok-c">
+    <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+  </div>
+  <div class="c-ey">Paiement validé</div>
+  <div class="c-hl">Entrez ce code sur<br>le clavier de la box</div>
+
+  <div class="digits">
+    <div class="dg" id="dg0">7</div>
+    <div class="dg" id="dg1">4</div>
+    <div class="dg" id="dg2">2</div>
+  </div>
+  <div class="dg-hint">← Tapez ces 3 chiffres →</div>
+
+  <div class="info-card">
+    <div class="info-card-desc">Box Surprise</div>
+    <div class="info-card-amount">59,00 €</div>
+  </div>
+
+  <div class="capture-note">
+    <div class="capture-ico">📸</div>
+    <div class="capture-body">
+      <strong>Prenez une capture d'écran</strong>
+      Conservez ce code — il est à usage unique et vous permet d'ouvrir la box.
+    </div>
+  </div>
+
+  <div class="c-ref" id="ui-order-ref">—</div>
+</div>
+
+<script>
+/* ╔══════════════════════════════════════════════════════════╗
+   ║  ⚙️  2 VALEURS À REMPLIR                                ║
+   ╠══════════════════════════════════════════════════════════╣
+   ║                                                          ║
+   ║  STRIPE_PK   → stripe.com → Développeurs → Clés API     ║
+   ║               commence par pk_test_ ou pk_live_          ║
+   ║                                                          ║
+   ║  NETLIFY_URL → votre URL Netlify après déploiement       ║
+   ║               ex: https://joyful-fox-42.netlify.app      ║
+   ║                                                          ║
+   ╚══════════════════════════════════════════════════════════╝ */
+
+const STRIPE_PK   = "pk_test_COLLEZ_VOTRE_CLE_STRIPE_ICI";  // ← REMPLACEZ
+const NETLIFY_URL = "https://VOTRE-SITE.netlify.app";         // ← REMPLACEZ
+const BOX_ID      = "box-surprise";                           // ← NE PAS CHANGER
+
+/* ════ NE PAS MODIFIER EN DESSOUS ════ */
+
+const stripe   = Stripe(STRIPE_PK);
+const elements = stripe.elements({ locale: "fr" });
+const cardEl   = elements.create("card", {
+  style: {
+    base: {
+      fontFamily: "'Jost', sans-serif",
+      fontSize: "17px",
+      fontWeight: "300",
+      color: "#EAE0CC",
+      "::placeholder": { color: "#3A342C" },
+      iconColor: "#BF9B4A",
+    },
+    invalid: { color: "#A04040", iconColor: "#A04040" },
+  },
+  hidePostalCode: true,
+});
+cardEl.mount("#stripe-el");
+cardEl.on("change", e => {
+  document.getElementById("ferr").textContent = e.error ? e.error.message : "";
+});
+
+let clientSecret = "";
+let animDone = false, payDone = false;
+const orderId = "BOX-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+
+function go(id) {
+  document.querySelectorAll(".scr").forEach(s => s.classList.remove("on"));
+  document.getElementById(id).classList.add("on");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function handlePay() {
+  const name = document.getElementById("f-name").value.trim();
+  const ferr = document.getElementById("ferr");
+
+  if (!name) { ferr.textContent = "Entrez votre nom."; return; }
+  ferr.textContent = "";
+
+  document.getElementById("pay-btn").disabled = true;
+  document.getElementById("pay-btn-txt").textContent = "Préparation…";
+
+  try {
+    const r = await fetch(`${NETLIFY_URL}/api/create-payment`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ boxId: BOX_ID, email: "client@boxsurprise.fr" }),
+    });
+    if (!r.ok) throw new Error((await r.json()).error || "Erreur serveur");
+    const d = await r.json();
+    clientSecret = d.clientSecret;
+
+    go("scr-proc");
+    animDone = false; payDone = false;
+    animateSteps();
+
+    const { error } = await stripe.confirmCardPayment(clientSecret, {
+      payment_method: {
+        card: cardEl,
+        billing_details: { name },
+      },
+    });
+
+    if (error) {
+      go("scr-pay");
+      document.getElementById("ferr").textContent = error.message;
+      document.getElementById("pay-btn").disabled = false;
+      document.getElementById("pay-btn-txt").textContent = "Réessayer";
+      return;
+    }
+
+    payDone = true;
+    if (animDone) revealCode();
+
+  } catch (err) {
+    go("scr-pay");
+    document.getElementById("ferr").textContent = err.message;
+    document.getElementById("pay-btn").disabled = false;
+    document.getElementById("pay-btn-txt").textContent = "Réessayer";
+  }
+}
+
+function animateSteps() {
+  const ids = ["st1", "st2", "st3"];
+  ids.forEach((id, i) => {
+    setTimeout(() => {
+      if (i > 0) {
+        document.getElementById(ids[i - 1]).classList.remove("live");
+        document.getElementById(ids[i - 1]).classList.add("done");
+        document.getElementById(ids[i - 1]).querySelector(".step-ico").textContent = "✓";
+      }
+      document.getElementById(id).classList.add("live");
+    }, i * 900);
+  });
+  setTimeout(() => {
+    document.getElementById("st3").classList.remove("live");
+    document.getElementById("st3").classList.add("done");
+    document.getElementById("st3").querySelector(".step-ico").textContent = "✓";
+    animDone = true;
+    if (payDone) revealCode();
+  }, 3000);
+}
+
+function revealCode() {
+  document.getElementById("ui-order-ref").textContent = "Réf. " + orderId;
+  go("scr-code");
+  setTimeout(() => {
+    [0, 1, 2].forEach(i => {
+      setTimeout(() => {
+        document.getElementById("dg" + i).classList.add("show");
+      }, i * 220);
+    });
+  }, 100);
+}
+</script>
+</body>
+</html>
