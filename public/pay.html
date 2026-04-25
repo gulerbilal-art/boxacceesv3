@@ -184,48 +184,51 @@ hr.dv{border:none;border-top:1px solid var(--border);margin:20px 0}
 </div>
 
 <script>
-/* ╔══════════════════════════════════════════════════════════╗
-   ║  ⚙️  2 VALEURS À REMPLIR                                ║
-   ╠══════════════════════════════════════════════════════════╣
-   ║                                                          ║
-   ║  STRIPE_PK   → stripe.com → Développeurs → Clés API     ║
-   ║               commence par pk_test_ ou pk_live_          ║
-   ║                                                          ║
-   ║  NETLIFY_URL → votre URL Netlify après déploiement       ║
-   ║               ex: https://joyful-fox-42.netlify.app      ║
-   ║                                                          ║
-   ╚══════════════════════════════════════════════════════════╝ */
+const BOX_ID = "box-surprise";
 
-const STRIPE_PK   = "pk_test_COLLEZ_VOTRE_CLE_STRIPE_ICI";  // ← REMPLACEZ
-const NETLIFY_URL = "https://VOTRE-SITE.netlify.app";         // ← REMPLACEZ
-const BOX_ID      = "box-surprise";                           // ← NE PAS CHANGER
-
-/* ════ NE PAS MODIFIER EN DESSOUS ════ */
-
-const stripe   = Stripe(STRIPE_PK);
-const elements = stripe.elements({ locale: "fr" });
-const cardEl   = elements.create("card", {
-  style: {
-    base: {
-      fontFamily: "'Jost', sans-serif",
-      fontSize: "17px",
-      fontWeight: "300",
-      color: "#EAE0CC",
-      "::placeholder": { color: "#3A342C" },
-      iconColor: "#BF9B4A",
-    },
-    invalid: { color: "#A04040", iconColor: "#A04040" },
-  },
-  hidePostalCode: true,
-});
-cardEl.mount("#stripe-el");
-cardEl.on("change", e => {
-  document.getElementById("ferr").textContent = e.error ? e.error.message : "";
-});
-
+let stripe = null;
+let cardEl = null;
 let clientSecret = "";
 let animDone = false, payDone = false;
 const orderId = "BOX-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+
+(async function bootstrap() {
+  const ferr = document.getElementById("ferr");
+  const payBtn = document.getElementById("pay-btn");
+  const payTxt = document.getElementById("pay-btn-txt");
+  try {
+    const r = await fetch("/api/config");
+    if (!r.ok) throw new Error("Configuration indisponible");
+    const { stripePublishableKey } = await r.json();
+    if (!stripePublishableKey) {
+      throw new Error("Clé Stripe non configurée — définissez STRIPE_PUBLISHABLE_KEY dans Netlify.");
+    }
+    stripe = Stripe(stripePublishableKey);
+    const elements = stripe.elements({ locale: "fr" });
+    cardEl = elements.create("card", {
+      style: {
+        base: {
+          fontFamily: "'Jost', sans-serif",
+          fontSize: "17px",
+          fontWeight: "300",
+          color: "#EAE0CC",
+          "::placeholder": { color: "#3A342C" },
+          iconColor: "#BF9B4A",
+        },
+        invalid: { color: "#A04040", iconColor: "#A04040" },
+      },
+      hidePostalCode: true,
+    });
+    cardEl.mount("#stripe-el");
+    cardEl.on("change", e => {
+      ferr.textContent = e.error ? e.error.message : "";
+    });
+  } catch (err) {
+    ferr.textContent = err.message;
+    payBtn.disabled = true;
+    payTxt.textContent = "Indisponible";
+  }
+})();
 
 function go(id) {
   document.querySelectorAll(".scr").forEach(s => s.classList.remove("on"));
@@ -244,7 +247,7 @@ async function handlePay() {
   document.getElementById("pay-btn-txt").textContent = "Préparation…";
 
   try {
-    const r = await fetch(`${NETLIFY_URL}/api/create-payment`, {
+    const r = await fetch("/api/create-payment", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ boxId: BOX_ID, email: "client@boxsurprise.fr" }),
