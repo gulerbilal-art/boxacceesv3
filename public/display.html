@@ -79,7 +79,10 @@ function generate() {
 
 window.addEventListener("DOMContentLoaded", () => {
   const saved = localStorage.getItem("box_pay_url");
-  if (saved) { document.getElementById("p-url").value = saved; generate(); }
+  const input = document.getElementById("p-url");
+  const fallback = `${location.origin}/pay.html`;
+  input.value = saved || fallback;
+  generate();
 });
 </script>
 </body>

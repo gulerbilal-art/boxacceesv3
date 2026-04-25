@@ -6,20 +6,12 @@ boxsurprise/
 ├── netlify.toml
 ├── package.json
 ├── netlify/functions/
+│   ├── config.js           ← Expose la clé publique Stripe au front
 │   ├── create-payment.js   ← Box Surprise · 59€ · code 742
 │   └── stripe-webhook.js
 └── public/
-    ├── pay.html            ← ⚙️  2 valeurs à remplir
+    ├── pay.html            ← Page de paiement (rien à modifier)
     └── display.html        ← Tablette avec QR code
-```
-
----
-
-## 2 valeurs à remplir dans pay.html
-
-```js
-const STRIPE_PK   = "pk_test_...";              // Clé publique Stripe
-const NETLIFY_URL = "https://xxx.netlify.app";  // Votre URL Netlify
 ```
 
 ---
@@ -28,8 +20,11 @@ const NETLIFY_URL = "https://xxx.netlify.app";  // Votre URL Netlify
 
 | Variable | Valeur |
 |----------|--------|
+| `STRIPE_PUBLISHABLE_KEY` | `pk_test_...` ou `pk_live_...` |
 | `STRIPE_SECRET_KEY` | `sk_test_...` |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` |
+
+Une fois ces variables définies dans Netlify (Site settings → Environment variables), le site est entièrement fonctionnel — aucune valeur n'est à coder en dur dans le HTML.
 
 ---
 

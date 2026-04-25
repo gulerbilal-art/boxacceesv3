@@ -49,7 +49,7 @@ export const handler = async (event) => {
         boxDescription: box.description,
         clientEmail:    email,
       },
-      automatic_payment_methods: { enabled: true },
+      payment_method_types: ["card"],
     });
 
     return {
